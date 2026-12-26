@@ -98,50 +98,69 @@ import { displayPageVariables, queueColorVariables } from './display-color.util'
       </button>
     </main>
 
-    <main class="grid-display-page service-grid-display" *ngIf="!error && !loading && isRoomGridMode" [ngStyle]="displayFontStyle">
-      <header class="grid-display-header">
-        <div class="grid-header-left">
-          <div class="grid-heading-content">
-            <div class="grid-hospital-name">
-              <i class="fa-solid fa-hospital" aria-hidden="true"></i>
-              <span>หน้าจอสถานะรับบริการ โรงพยาบาลเจ้าพระยาอภัยภูเบศร</span>
-              <div class="grid-clock">{{gridDateText}} เวลา {{clock}} น.</div>
-            </div>
-            <h2>{{gridLocationName}}</h2>
+    <main class="sg-page" *ngIf="!error && !loading && isRoomGridMode" [ngStyle]="displayFontStyle">
+      <header class="sg-header">
+        <div class="sg-title">
+          <div class="sg-hospital">
+            <span class="sg-badge"><i class="fa-solid fa-hospital" aria-hidden="true"></i></span>
+            <span>หน้าจอสถานะรับบริการ โรงพยาบาลเจ้าพระยาอภัยภูเบศร</span>
           </div>
+          <h2>{{gridLocationName}}</h2>
         </div>
-        <div class="grid-header-right">
-          <div class="grid-header-qr"><b>ติดตามสถานะที่นี่</b><img [src]="qrSrc" alt="QR Code"></div>
-          <button class="icon-btn light" title="เต็มจอ" (click)="toggleFullScreen()"><i class="fa-solid fa-expand"></i></button>
+        <div class="sg-side">
+          <div class="sg-qr">
+            <div class="sg-qr-text">
+              <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i>
+              <b>สแกนเพื่อติดตามคิว</b>
+              <small>ตรวจสอบสถานะคิวผ่านมือถือ</small>
+            </div>
+            <div class="sg-qr-code"><img [src]="qrSrc" alt="QR Code ติดตามคิว"></div>
+          </div>
+          <div class="sg-datetime">
+            <span><i class="fa-regular fa-calendar" aria-hidden="true"></i>{{gridDateText}}</span>
+            <em>•</em>
+            <span class="sg-time"><i class="fa-regular fa-clock" aria-hidden="true"></i>เวลา {{clock}} น.</span>
+            <button type="button" title="เต็มจอ" (click)="toggleFullScreen()"><i class="fa-solid fa-expand"></i></button>
+          </div>
         </div>
       </header>
 
-      <section class="grid-display-body" [style.grid-template-columns]="'repeat(' + roomsData.length + ', 1fr)'">
-        <div class="grid-room-card" *ngFor="let r of roomsData; trackBy: trackByRoomId" [class.active]="announcingRoomId === stringId(r.room_id)" [class.pulse]="!isRoomListMode && announcingRoomId === stringId(r.room_id)" [ngStyle]="queueColorStyle()">
-          <div class="grid-room-head">ห้องตรวจ {{r.room_number || r.room_id}}</div>
-          <ng-container *ngIf="!isRoomListMode; else gridMultipleQueues">
-            <div class="grid-room-number"><strong>{{roomDisplayNo(r) || '---'}}</strong></div>
-            <div class="grid-next-queues"><small>หมายเลขถัดไป</small><b><ng-container *ngFor="let q of (r.next_queues || []).slice(0, 3); let last = last">{{displayNo(q)}}<span *ngIf="!last"> | </span></ng-container><ng-container *ngIf="!r.next_queues?.length">---</ng-container></b></div>
+      <section class="sg-body" [style.grid-template-columns]="'repeat(' + roomsData.length + ', minmax(0, 1fr))'">
+        <article class="sg-card" *ngFor="let r of roomsData; trackBy: trackByRoomId" [class.calling]="announcingRoomId === stringId(r.room_id)" [ngStyle]="queueColorStyle()">
+          <div class="sg-card-head"><i class="fa-solid fa-stethoscope" aria-hidden="true"></i><h3>ห้องตรวจ {{r.room_number || r.room_id}}</h3></div>
+
+          <ng-container *ngIf="!isRoomListMode; else sgMultipleQueues">
+            <div class="sg-card-main">
+              <div class="sg-pill" [class.on]="announcingRoomId === stringId(r.room_id)">
+                <i class="fa-solid fa-volume-high" aria-hidden="true" *ngIf="announcingRoomId === stringId(r.room_id)"></i>
+                <span>{{announcingRoomId === stringId(r.room_id) ? 'กำลังเรียกคิว' : 'คิวปัจจุบัน'}}</span>
+              </div>
+              <div class="sg-number" [class.pulse]="announcingRoomId === stringId(r.room_id)"><strong>{{roomDisplayNo(r) || '---'}}</strong></div>
+            </div>
           </ng-container>
-          <ng-template #gridMultipleQueues>
-            <div class="grid-room-queue-list" [style.grid-template-rows]="'repeat(' + gridQueueLimit + ', minmax(0, 1fr))'">
+          <ng-template #sgMultipleQueues>
+            <div class="sg-queue-list" [style.grid-template-rows]="'repeat(' + gridQueueLimit + ', minmax(0, 1fr))'">
               <div *ngFor="let q of gridRoomQueueSlots(r)" [class.empty]="!q" [class.called]="q && isLastCalledQueue(r, q)" [class.active]="q && announcingRoomId === stringId(r.room_id) && displayNo(q) === roomDisplayNo(r)"><span>{{q ? displayNo(q) : '---'}}</span></div>
             </div>
           </ng-template>
-        </div>
-      </section>
 
-      <footer class="grid-footer">
-        <div class="grid-footer-history grid-hold-groups" [style.grid-template-columns]="'repeat(' + roomsData.length + ', minmax(0, 1fr))'">
-          <section class="grid-hold-room" *ngFor="let r of roomsData; trackBy: trackByRoomId">
-            <b>เรียกไม่พบ</b>
-            <div class="grid-hold-room-queues">
-              <span class="grid-hold-chip" *ngFor="let q of gridHeldQueues(r)">{{displayNo(q)}}</span>
-              <span class="grid-hold-empty" *ngIf="!gridHeldQueues(r).length">---</span>
+          <div class="sg-history">
+            <div class="sg-history-title"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>คิวที่เรียกไปแล้ว</span></div>
+            <div class="sg-chips">
+              <span class="sg-chip" *ngFor="let no of gridRoomHistory(r)">{{no}}</span>
+              <span class="sg-chip empty" *ngIf="!gridRoomHistory(r).length">---</span>
             </div>
-          </section>
-        </div>
-      </footer>
+          </div>
+
+          <div class="sg-hold">
+            <b>เรียกไม่พบ</b>
+            <div class="sg-chips">
+              <span class="sg-chip" *ngFor="let q of gridHeldQueues(r)">{{displayNo(q)}}</span>
+              <span class="sg-chip empty" *ngIf="!gridHeldQueues(r).length">---</span>
+            </div>
+          </div>
+        </article>
+      </section>
       <button class="sound-unlock" *ngIf="voiceEnabled && !audioUnlocked" (click)="unlockAudio()"><i class="fa-solid fa-volume-high"></i><span>เปิดเสียงเรียกคิว</span></button>
     </main>
 
@@ -731,6 +750,18 @@ export class DisplayDeviceComponent implements OnInit {
   gridHeldQueues(room: any) {
     const roomId = String(room?.room_id ?? '');
     return this.calledList.filter(q => String(q?.room_id ?? '') === roomId);
+  }
+
+  // Previously called queue numbers for one room (newest first), without the number now on screen.
+  gridRoomHistory(room: any) {
+    const roomId = String(room?.room_id ?? '');
+    const current = String(this.roomDisplayNo(room) || '');
+    const seen = new Set<string>();
+    return this.calledHistory
+      .filter(q => String(q?.room_id ?? '') === roomId)
+      .map(q => String(this.displayNo(q) || ''))
+      .filter(no => no && no !== current && !seen.has(no) && !!seen.add(no))
+      .slice(0, 3);
   }
 
   legacyNo(q: any) {
